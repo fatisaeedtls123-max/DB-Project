@@ -707,6 +707,7 @@ class AdminMainWindow(QMainWindow):
         self.AdminSpecialDiscountsButton.clicked.connect(self.open_admin_discounts)
         self.AdminAppointmentsButton.clicked.connect(self.open_all_appointments)
         self.AdminRegisterEmployeeButton.clicked.connect(self.open_add_employee)
+        self.AdminEmployeeWorkingHoursButton.clicked.connect(self.open_employee_working_hours)
         self.AdminProfileButton.clicked.connect(self.open_profile)
 
     def open_admin_services(self):
@@ -727,6 +728,11 @@ class AdminMainWindow(QMainWindow):
     def open_add_employee(self):
         self.emp_win = AdminAddEmployeeWindow(self)
         self.emp_win.show()
+        self.hide()
+
+    def open_employee_working_hours(self):
+        self.wh_win = AdminEmployeeWorkingHoursWindow(self)
+        self.wh_win.show()
         self.hide()
 
     def open_profile(self):
