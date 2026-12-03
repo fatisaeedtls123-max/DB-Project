@@ -382,7 +382,7 @@
       </rect>
      </property>
     </widget>
-    <widget class="QComboBox" name="AdminSundayStartCombo_2">
+    <widget class="QComboBox" name="AdminSundayEndCombo">
      <property name="geometry">
       <rect>
        <x>280</x>
