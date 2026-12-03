@@ -416,6 +416,7 @@ class CustomerServiceCatalogWindow(QMainWindow):
 
 
 # UI Screen 14: Book an Appointment (FR 14)
+# UI Screen 14: Book an Appointment (FR 14)
 class BookAppointmentWindow(QMainWindow):
     def __init__(self, customer_cnic, previous_window):
         super(BookAppointmentWindow, self).__init__()
@@ -426,13 +427,13 @@ class BookAppointmentWindow(QMainWindow):
         # Set default date to today
         self.AppointmentDateEdit.setDate(QDate.currentDate())
 
-        # Populate Services dropdown
-        self.load_services_dropdown()
-
-        # Update Staff and Available Times dynamically when inputs change (From Lab 1)
+        # Connect signals BEFORE populating dropdowns so Staff and Time load immediately
         self.AppointmentServiceCombo.currentIndexChanged.connect(self.load_staff_for_service)
         self.AppointmentStaffCombo.currentIndexChanged.connect(self.load_available_timeslots)
         self.AppointmentDateEdit.dateChanged.connect(self.load_available_timeslots)
+
+        # Populate Services dropdown (triggers load_staff_for_service automatically)
+        self.load_services_dropdown()
 
         self.BookAppointmentConfirmButton.clicked.connect(self.confirm_booking)
         self.BookAppointmentCancelButton.clicked.connect(self.go_back)
@@ -475,6 +476,7 @@ class BookAppointmentWindow(QMainWindow):
         selected_date_str = self.AppointmentDateEdit.date().toString("yyyy-MM-dd")
 
         if not employee_cnic:
+            self.AppointmentTimeCombo.clear()
             return
 
         conn = get_db_connection()
@@ -551,7 +553,6 @@ class BookAppointmentWindow(QMainWindow):
     def go_back(self):
         self.previous_window.show()
         self.close()
-
 
 # UI Screen 15: Customer Discount Page (FR 15)
 class CustomerDiscountWindow(QMainWindow):
@@ -857,10 +858,14 @@ class AddServiceWindow(QMainWindow):
             (service_name, description, int(price_text)),
         )
 
-        # Split comma-separated staff names and link each valid Employee CNIC
-        staff_list = [s.strip() for s in staff_names_raw.split(",") if s.strip()]
+        # Split comma-separated staff names, remove duplicates, and match case-insensitively
+        staff_list = list(dict.fromkeys([s.strip() for s in staff_names_raw.split(",") if s.strip()]))
         for staff_name in staff_list:
-            cursor.execute("select CNIC from Employee where Name = ?", (staff_name,))
+            # SQL CHANGED: trimmed and case-insensitive match on Employee.Name
+            cursor.execute(
+                "select CNIC from Employee where lower(ltrim(rtrim(Name))) = lower(?)",
+                (staff_name,),
+            )
             emp_row = cursor.fetchone()
             if emp_row:
                 cursor.execute(
