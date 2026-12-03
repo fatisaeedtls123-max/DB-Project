@@ -3,40 +3,26 @@ import pyodbc
 from PyQt6 import QtWidgets, uic, QtCore
 from PyQt6.QtCore import Qt, QDate, QTime
 from PyQt6.QtWidgets import (
-    QApplication,
-    QMainWindow,
-    QTableWidgetItem,
-    QHeaderView,
-    QMessageBox,
-)
+                                QApplication,
+                                QMainWindow,
+                                QTableWidgetItem,
+                                QHeaderView,
+                                QMessageBox,
+                            )
 
-# ==============================================================================
-# DATABASE CONNECTION HELPER (From Lab 10)
-# ==============================================================================
-SERVER_NAME = "localhost"  # Replace with your SQL Server instance name
-DATABASE_NAME = "SalonDB"  # Replace with your Salon database name
+SERVER_NAME = r"DESKTOP-71GISM9\FSSQLSERVER"
+DATABASE_NAME = "SalonDB"  
 USE_WINDOWS_AUTH = True
-DB_USERNAME = "your_username"
-DB_PASSWORD = "your_password"
-
 
 def get_db_connection():
     """Creates and returns a pyodbc connection to SQL Server."""
-    if USE_WINDOWS_AUTH:
-        conn_str = (
-            f"DRIVER={{ODBC Driver 17 for SQL Server}};"
-            f"SERVER={SERVER_NAME};"
-            f"DATABASE={DATABASE_NAME};"
-            f"Trusted_Connection=yes;"
-        )
-    else:
-        conn_str = (
-            f"DRIVER={{ODBC Driver 17 for SQL Server}};"
-            f"SERVER={SERVER_NAME};"
-            f"DATABASE={DATABASE_NAME};"
-            f"UID={DB_USERNAME};"
-            f"PWD={DB_PASSWORD};"
-        )
+    conn_str = (
+                    f"DRIVER={{ODBC Driver 17 for SQL Server}};"
+                    f"SERVER={SERVER_NAME};"
+                    f"DATABASE={DATABASE_NAME};"
+                    f"Trusted_Connection=yes;"
+                    f"TrustServerCertificate=yes;"
+                )   
     return pyodbc.connect(conn_str)
 
 
