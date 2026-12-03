@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import (
                                 QMessageBox,
                             )
 
-SERVER_NAME = r"DESKTOP-5ULT0SP\SQLSERVER_HT"
+SERVER_NAME = r"DESKTOP-71GISM9\FSSQLSERVER"
 DATABASE_NAME = "SalonDB"  
 USE_WINDOWS_AUTH = True
 
@@ -33,76 +33,6 @@ def show_message(title, text, icon=QMessageBox.Icon.Information):
     msg_box.setWindowTitle(title)
     msg_box.setText(text)
     msg_box.exec()
-
-
-# ==============================================================================
-# UI SCREEN 2: LOGIN SCREEN (Entry Point)
-# ==============================================================================
-class LoginWindow(QMainWindow):
-    def __init__(self):
-        super(LoginWindow, self).__init__()
-        uic.loadUi("Login window.ui", self)
-
-        # Mask password characters
-        self.LoginPasswordInput.setEchoMode(QtWidgets.QLineEdit.EchoMode.Password)
-
-        # Connect buttons to their handler functions
-        self.LoginConfirmButton.clicked.connect(self.handle_login)
-        self.LoginGoToSignupButton.clicked.connect(self.open_signup_screen)
-
-    def handle_login(self):
-        """Checks credentials against Customer and Employee tables."""
-        username = self.LoginUsernameInput.text().strip()
-        password = self.LoginPasswordInput.text().strip()
-
-        if not username or not password:
-            show_message("Validation Error", "Please enter both username and password.")
-            return
-
-        conn = get_db_connection()
-        cursor = conn.cursor()
-
-        # 1. Check Customer table first
-        cursor.execute(
-            "select CNIC, Name from Customer where Username = ? and Password = ?",
-            (username, password),
-        )
-        customer_row = cursor.fetchone()
-
-        if customer_row:
-            cnic, name = customer_row[0], customer_row[1]
-            conn.close()
-            self.customer_main = CustomerMainWindow(cnic, name)
-            self.customer_main.show()
-            self.close()
-            return
-
-        # 2. Check Employee table (distinguish Admin vs Stylist/Employee)
-        cursor.execute(
-            "select CNIC, Name from Employee where Username = ? and Password = ?",
-            (username, password),
-        )
-        employee_row = cursor.fetchone()
-        conn.close()
-
-        if employee_row:
-            cnic, name = employee_row[0], employee_row[1]
-            # If username is 'admin' (or your admin flag), open Admin Main Page
-            if username.lower() == "admin":
-                self.admin_main = AdminMainWindow(cnic, name)
-                self.admin_main.show()
-            else:
-                self.employee_main = EmployeeMainWindow(cnic, name)
-                self.employee_main.show()
-            self.close()
-        else:
-            show_message("Login Failed", "Invalid username or password.")
-
-    def open_signup_screen(self):
-        """Opens the Customer Sign-Up screen."""
-        self.signup_window = SignupWindow(self)
-        self.signup_window.show()
-        self.hide()
 
 
 # ==============================================================================
@@ -171,6 +101,76 @@ class SignupWindow(QMainWindow):
     def go_back(self):
         self.login_window.show()
         self.close()
+
+
+# ==============================================================================
+# UI SCREEN 2: LOGIN SCREEN (Functional Requirement 2 - Entry Point)
+# ==============================================================================
+class LoginWindow(QMainWindow):
+    def __init__(self):
+        super(LoginWindow, self).__init__()
+        uic.loadUi("Login window.ui", self)
+
+        # Mask password characters
+        self.LoginPasswordInput.setEchoMode(QtWidgets.QLineEdit.EchoMode.Password)
+
+        # Connect buttons to their handler functions
+        self.LoginConfirmButton.clicked.connect(self.handle_login)
+        self.LoginGoToSignupButton.clicked.connect(self.open_signup_screen)
+
+    def handle_login(self):
+        """Checks credentials against Customer and Employee tables."""
+        username = self.LoginUsernameInput.text().strip()
+        password = self.LoginPasswordInput.text().strip()
+
+        if not username or not password:
+            show_message("Validation Error", "Please enter both username and password.")
+            return
+
+        conn = get_db_connection()
+        cursor = conn.cursor()
+
+        # 1. Check Customer table first
+        cursor.execute(
+            "select CNIC, Name from Customer where Username = ? and Password = ?",
+            (username, password),
+        )
+        customer_row = cursor.fetchone()
+
+        if customer_row:
+            cnic, name = customer_row[0], customer_row[1]
+            conn.close()
+            self.customer_main = CustomerMainWindow(cnic, name)
+            self.customer_main.show()
+            self.close()
+            return
+
+        # 2. Check Employee table (distinguish Admin vs Stylist/Employee)
+        cursor.execute(
+            "select CNIC, Name from Employee where Username = ? and Password = ?",
+            (username, password),
+        )
+        employee_row = cursor.fetchone()
+        conn.close()
+
+        if employee_row:
+            cnic, name = employee_row[0], employee_row[1]
+            # If username is 'admin' (or your admin flag), open Admin Main Page
+            if username.lower() == "admin":
+                self.admin_main = AdminMainWindow(cnic, name)
+                self.admin_main.show()
+            else:
+                self.employee_main = EmployeeMainWindow(cnic, name)
+                self.employee_main.show()
+            self.close()
+        else:
+            show_message("Login Failed", "Invalid username or password.")
+
+    def open_signup_screen(self):
+        """Opens the Customer Sign-Up screen."""
+        self.signup_window = SignupWindow(self)
+        self.signup_window.show()
+        self.hide()
 
 
 # ==============================================================================
@@ -303,7 +303,728 @@ class ProfileEditWindow(QMainWindow):
 
 
 # ==============================================================================
-# UI SCREEN 5: CUSTOMER MAIN PAGE & CUSTOMER SCREENS (FR 5, 13, 14, 15)
+# UI SCREEN 5: ADMIN MAIN PAGE (FR 5)
+# ==============================================================================
+class AdminMainWindow(QMainWindow):
+    def __init__(self, admin_cnic, admin_name):
+        super(AdminMainWindow, self).__init__()
+        uic.loadUi("Admin Main page.ui", self)
+        self.admin_cnic = admin_cnic
+        self.admin_name = admin_name
+
+        self.AdminServiceCatalogEditButton.clicked.connect(self.open_admin_services)
+        self.AdminSpecialDiscountsButton.clicked.connect(self.open_admin_discounts)
+        self.AdminAppointmentsButton.clicked.connect(self.open_all_appointments)
+        self.AdminRegisterEmployeeButton.clicked.connect(self.open_add_employee)
+        self.AdminEmployeeWorkingHoursButton.clicked.connect(self.open_employee_working_hours)
+        self.AdminProfileButton.clicked.connect(self.open_profile)
+
+    def open_admin_services(self):
+        self.srv_win = AdminServiceCatalogWindow(self)
+        self.srv_win.show()
+        self.hide()
+
+    def open_admin_discounts(self):
+        self.disc_win = AdminDiscountWindow(self)
+        self.disc_win.show()
+        self.hide()
+
+    def open_all_appointments(self):
+        self.app_win = AppointmentsMonitorWindow("Admin", self.admin_cnic, self)
+        self.app_win.show()
+        self.hide()
+
+    def open_add_employee(self):
+        self.emp_win = AdminAddEmployeeWindow(self)
+        self.emp_win.show()
+        self.hide()
+
+    def open_employee_working_hours(self):
+        self.wh_win = AdminEmployeeWorkingHoursWindow(self)
+        self.wh_win.show()
+        self.hide()
+
+    def open_profile(self):
+        self.prof_win = ProfileWindow(self.admin_cnic, "Admin", self)
+        self.prof_win.show()
+        self.hide()
+
+
+# ==============================================================================
+# UI SCREEN 6.A: ADMIN SERVICE CATALOG (FR 6)
+# ==============================================================================
+class AdminServiceCatalogWindow(QMainWindow):
+    def __init__(self, previous_window):
+        super(AdminServiceCatalogWindow, self).__init__()
+        uic.loadUi("Admin Service Catalog.ui", self)
+        self.previous_window = previous_window
+
+        self.populate_admin_services()
+
+        self.AdminServiceAddButton.clicked.connect(self.open_add_service)
+        self.AdminServiceDeleteButton.clicked.connect(self.delete_selected_service)
+        self.AdminServiceBackButton.clicked.connect(self.go_back)
+
+    def populate_admin_services(self):
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("select Service_Name, Description, Price from Service")
+        services = cursor.fetchall()
+
+        self.AdminServiceTable.setRowCount(0)
+        for row_idx, srv in enumerate(services):
+            service_name, desc, price = srv[0], srv[1], srv[2]
+
+            cursor.execute(
+                """
+                select Name from Employee
+                where CNIC in (select Staff from [Employee-Service] where Service_Name = ?)
+                """,
+                (service_name,),
+            )
+            staff_list = ", ".join([r[0] for r in cursor.fetchall()])
+
+            self.AdminServiceTable.insertRow(row_idx)
+            row_values = [str(row_idx + 1), str(service_name), str(desc), str(price), staff_list]
+            for col_idx, val in enumerate(row_values):
+                item = QTableWidgetItem(val)
+                item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
+                self.AdminServiceTable.setItem(row_idx, col_idx, item)
+
+        conn.close()
+        self.AdminServiceTable.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeMode.Stretch
+        )
+
+    def delete_selected_service(self):
+        """Deletes selected service after confirmation dialog (From Lab 2)."""
+        selected_row = self.AdminServiceTable.currentRow()
+        if selected_row < 0:
+            show_message("Warning", "Please select a service row to delete.")
+            return
+
+        service_name = self.AdminServiceTable.item(selected_row, 1).text()
+        confirm = QMessageBox.warning(
+            self,
+            "Delete Service",
+            f"Are you sure you want to delete '{service_name}'?",
+            QMessageBox.StandardButton.Yes,
+            QMessageBox.StandardButton.No,
+        )
+
+        if confirm == QMessageBox.StandardButton.Yes:
+            conn = get_db_connection()
+            cursor = conn.cursor()
+            cursor.execute("delete from Discount where Service_Name = ?", (service_name,))
+            cursor.execute("delete from [Employee-Service] where Service_Name = ?", (service_name,))
+            cursor.execute("delete from Service where Service_Name = ?", (service_name,))
+            conn.commit()
+            conn.close()
+
+            self.populate_admin_services()
+            show_message("Deleted", "Service removed successfully.")
+
+    def open_add_service(self):
+        self.add_srv_win = AddServiceWindow(self)
+        self.add_srv_win.show()
+        self.hide()
+
+    def go_back(self):
+        self.previous_window.show()
+        self.close()
+
+
+# ==============================================================================
+# UI SCREEN 6.B: ADMIN ADD SERVICE (FR 6)
+# ==============================================================================
+class AddServiceWindow(QMainWindow):
+    def __init__(self, catalog_window):
+        super(AddServiceWindow, self).__init__()
+        uic.loadUi("Add Service.ui", self)
+        self.catalog_window = catalog_window
+
+        self.AddServiceConfirm.clicked.connect(self.save_new_service)
+        self.AddServiceBack.clicked.connect(self.go_back)
+
+    def save_new_service(self):
+        service_name = self.AddServiceNameInput.text().strip()
+        description = self.AddServiceDescriptionInput.toPlainText().strip()
+        price_text = self.AddServicePriceInput.text().strip()
+        staff_names_raw = self.AddServiceStaffInput.text().strip()
+
+        if not all([service_name, description, price_text, staff_names_raw]):
+            show_message("Error", "Please fill in all fields.")
+            return
+
+        conn = get_db_connection()
+        cursor = conn.cursor()
+
+        cursor.execute("select 1 from Service where Service_Name = ?", (service_name,))
+        if cursor.fetchone():
+            conn.close()
+            show_message("Error", "Service already exists.")
+            return
+
+        cursor.execute(
+            "insert into Service (Service_Name, Description, Price) values (?, ?, ?)",
+            (service_name, description, int(price_text)),
+        )
+
+        # Split comma-separated staff names, remove duplicates, and match case-insensitively
+        staff_list = list(dict.fromkeys([s.strip() for s in staff_names_raw.split(",") if s.strip()]))
+        for staff_name in staff_list:
+            # SQL CHANGED: trimmed and case-insensitive match on Employee.Name
+            cursor.execute(
+                "select CNIC from Employee where lower(ltrim(rtrim(Name))) = lower(?)",
+                (staff_name,),
+            )
+            emp_row = cursor.fetchone()
+            if emp_row:
+                cursor.execute(
+                    "insert into [Employee-Service] (Service_Name, Staff) values (?, ?)",
+                    (service_name, emp_row[0]),
+                )
+            else:
+                show_message("Warning", f"Staff member '{staff_name}' not found and skipped.")
+
+        conn.commit()
+        conn.close()
+
+        show_message("Success", "Service added successfully!")
+        self.catalog_window.populate_admin_services()
+        self.go_back()
+
+    def go_back(self):
+        self.catalog_window.show()
+        self.close()
+
+
+# ==============================================================================
+# UI SCREEN 7.A: ADMIN DISCOUNT PAGE (FR 7)
+# ==============================================================================
+class AdminDiscountWindow(QMainWindow):
+    def __init__(self, previous_window):
+        super(AdminDiscountWindow, self).__init__()
+        uic.loadUi("Admin Special Discount Page.ui", self)
+        self.previous_window = previous_window
+
+        self.populate_discounts()
+
+        self.AdminDiscountAddButton.clicked.connect(self.open_add_discount)
+        self.AdminDiscountDeleteButton.clicked.connect(self.delete_discount)
+        self.AdminDiscountBackButton.clicked.connect(self.go_back)
+
+    def populate_discounts(self):
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            select Service_Name,
+                   (select Price from Service where Service_Name = Discount.Service_Name) as Original_Price,
+                   Discount,
+                   Discounted_Price,
+                   [From],
+                   Till
+            from Discount
+            """
+        )
+        rows = cursor.fetchall()
+        conn.close()
+
+        self.AdminDiscountTable.setRowCount(0)
+        for row_idx, row_data in enumerate(rows):
+            self.AdminDiscountTable.insertRow(row_idx)
+            for col_idx, val in enumerate(row_data):
+                item = QTableWidgetItem(str(val))
+                item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
+                self.AdminDiscountTable.setItem(row_idx, col_idx, item)
+
+        self.AdminDiscountTable.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeMode.Stretch
+        )
+
+    def delete_discount(self):
+        selected_row = self.AdminDiscountTable.currentRow()
+        if selected_row < 0:
+            show_message("Warning", "Please select a discount row to delete.")
+            return
+
+        service_name = self.AdminDiscountTable.item(selected_row, 0).text()
+        from_date = self.AdminDiscountTable.item(selected_row, 4).text()
+        till_date = self.AdminDiscountTable.item(selected_row, 5).text()
+
+        confirm = QMessageBox.warning(
+            self,
+            "Delete Discount",
+            "Are you sure you want to delete this discount?",
+            QMessageBox.StandardButton.Yes,
+            QMessageBox.StandardButton.No,
+        )
+
+        if confirm == QMessageBox.StandardButton.Yes:
+            conn = get_db_connection()
+            cursor = conn.cursor()
+            cursor.execute(
+                "delete from Discount where Service_Name = ? and [From] = ? and Till = ?",
+                (service_name, from_date, till_date),
+            )
+            conn.commit()
+            conn.close()
+            self.populate_discounts()
+
+    def open_add_discount(self):
+        self.add_disc_win = AddDiscountWindow(self)
+        self.add_disc_win.show()
+        self.hide()
+
+    def go_back(self):
+        self.previous_window.show()
+        self.close()
+
+
+# ==============================================================================
+# UI SCREEN 7.B: ADMIN ADD DISCOUNT (FR 7)
+# ==============================================================================
+class AddDiscountWindow(QMainWindow):
+    def __init__(self, discount_list_window):
+        super(AddDiscountWindow, self).__init__()
+        uic.loadUi("Add Discount.ui", self)
+        self.discount_list_window = discount_list_window
+
+        self.AddDiscountOriginalPriceInput.setReadOnly(True)
+        self.AddDiscountFromDateEdit.setDate(QDate.currentDate())
+        self.AddDiscountTillDateEdit.setDate(QDate.currentDate())
+
+        # Auto-fill Original Price when Service name finishes editing
+        self.AddDiscountServiceInput.editingFinished.connect(self.fetch_original_price)
+        self.AddDiscountConfirm.clicked.connect(self.save_discount)
+        self.AddDiscountBack.clicked.connect(self.go_back)
+
+    def fetch_original_price(self):
+        service_name = self.AddDiscountServiceInput.text().strip()
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("select Price from Service where Service_Name = ?", (service_name,))
+        row = cursor.fetchone()
+        conn.close()
+
+        if row:
+            self.AddDiscountOriginalPriceInput.setText(str(row[0]))
+        else:
+            self.AddDiscountOriginalPriceInput.setText("")
+
+    def save_discount(self):
+        service_name = self.AddDiscountServiceInput.text().strip()
+        discount_val = self.AddDiscountAmountInput.text().strip()
+        discounted_price = self.AddDiscountedPriceInput.text().strip()
+        from_date = self.AddDiscountFromDateEdit.date()
+        till_date = self.AddDiscountTillDateEdit.date()
+
+        if from_date > till_date:
+            show_message("Date Error", "'From' date must be before or equal to 'Till' date.")
+            return
+
+        from_str = from_date.toString("yyyy-MM-dd")
+        till_str = till_date.toString("yyyy-MM-dd")
+
+        conn = get_db_connection()
+        cursor = conn.cursor()
+
+        cursor.execute("select 1 from Service where Service_Name = ?", (service_name,))
+        if not cursor.fetchone():
+            conn.close()
+            show_message("Error", "Service not found.")
+            return
+
+        cursor.execute(
+            """
+            select 1 from Discount
+            where Service_Name = ? and [From] <= ? and Till >= ?
+            """,
+            (service_name, till_str, from_str),
+        )
+        if cursor.fetchone():
+            conn.close()
+            show_message("Overlap Error", "Discount already exists for this period.")
+            return
+
+        cursor.execute(
+            """
+            insert into Discount (Service_Name, Discount, Discounted_Price, [From], Till)
+            values (?, ?, ?, ?, ?)
+            """,
+            (service_name, int(discount_val), int(discounted_price), from_str, till_str),
+        )
+        conn.commit()
+        conn.close()
+
+        show_message("Success", "Discount added successfully!")
+        self.discount_list_window.populate_discounts()
+        self.go_back()
+
+    def go_back(self):
+        self.discount_list_window.show()
+        self.close()
+
+
+# ==============================================================================
+# UI SCREEN 8: ADMIN ADD EMPLOYEE PAGE (FR 8)
+# ==============================================================================
+class AdminAddEmployeeWindow(QMainWindow):
+    def __init__(self, previous_window):
+        super(AdminAddEmployeeWindow, self).__init__()
+        uic.loadUi("Admin Add Employee.ui", self)
+        self.previous_window = previous_window
+
+        self.AddEmployeeConfirm.clicked.connect(self.create_employee)
+        self.AddEmployeeCancel.clicked.connect(self.go_back)
+
+    def create_employee(self):
+        name = self.AddEmployeeNameInput.text().strip()
+        phone = self.AddEmployeePhoneInput.text().strip()
+        email = self.AddEmployeeEmailInput.text().strip()
+        cnic = self.AddEmployeeCnicInput.text().strip()
+        username = self.AddEmployeeUsernameInput.text().strip()
+        password = self.AddEmployeePasswordInput.text().strip()
+
+        if not all([name, phone, email, cnic, username, password]):
+            show_message("Error", "All fields are required.")
+            return
+
+        conn = get_db_connection()
+        cursor = conn.cursor()
+
+        cursor.execute(
+            """
+            select 1 from Employee where CNIC = ?
+            union
+            select 1 from Customer where CNIC = ?
+            """,
+            (cnic, cnic),
+        )
+        if cursor.fetchone():
+            conn.close()
+            show_message("Error", "CNIC already registered.")
+            return
+
+        cursor.execute(
+            """
+            select 1 from Employee where Username = ?
+            union
+            select 1 from Customer where Username = ?
+            """,
+            (username, username),
+        )
+        if cursor.fetchone():
+            conn.close()
+            show_message("Error", "Username already taken.")
+            return
+
+        cursor.execute(
+            """
+            insert into Employee (CNIC, Name, Phone, Email, Username, Password)
+            values (?, ?, ?, ?, ?, ?)
+            """,
+            (cnic, name, phone, email, username, password),
+        )
+        conn.commit()
+        conn.close()
+
+        show_message("Success", "Employee registered! Now assign their working hours.")
+        # Transition directly to Admin Working Hours screen
+        self.wh_admin_win = AdminEmployeeWorkingHoursWindow(self.previous_window)
+        self.wh_admin_win.show()
+        self.close()
+
+    def go_back(self):
+        self.previous_window.show()
+        self.close()
+
+
+# ==============================================================================
+# UI SCREEN 9: ADMIN EDITING EMPLOYEE WORKING HOURS (FR 9)
+# ==============================================================================
+class AdminEmployeeWorkingHoursWindow(QMainWindow):
+    def __init__(self, previous_window):
+        super(AdminEmployeeWorkingHoursWindow, self).__init__()
+        uic.loadUi("Admin (Employee Working Hours).ui", self)
+        self.previous_window = previous_window
+
+        # Group each day's checkbox and start/end combo boxes
+        self.admin_day_controls = {
+            "Monday": (self.AdminMondayCheckBox, self.AdminMondayStartCombo, self.AdminMondayEndCombo),
+            "Tuesday": (self.AdminTuesdayCheckBox, self.AdminTuesdayStartCombo, self.AdminTuesdayEndCombo),
+            "Wednesday": (self.AdminWednesdayCheckBox, self.AdminWednesdayStartCombo, self.AdminWednesdayEndCombo),
+            "Thursday": (self.AdminThursdayCheckBox, self.AdminThursdayStartCombo, self.AdminThursdayEndCombo),
+            "Friday": (self.AdminFridayCheckBox, self.AdminFridayStartCombo, self.AdminFridayEndCombo),
+            "Saturday": (self.AdminSaturdayCheckBox, self.AdminSaturdayStartCombo, self.AdminSaturdayEndCombo),
+            "Sunday": (self.AdminSundayCheckBox, self.AdminSundayStartCombo, self.AdminSundayEndCombo),
+        }
+
+        self.load_employees_and_times()
+
+        # Enable/disable day time dropdowns when day checkbox is toggled (From Lab 1)
+        for day_name, (cb, start_cb, end_cb) in self.admin_day_controls.items():
+            start_cb.setEnabled(False)
+            end_cb.setEnabled(False)
+            cb.stateChanged.connect(
+                lambda state, s=start_cb, e=end_cb: self.toggle_day_combos(state, s, e)
+            )
+
+        self.AdminWorkingHoursConfirm.clicked.connect(self.save_working_hours)
+        self.AdminWorkingHoursBack.clicked.connect(self.go_back)
+
+    def toggle_day_combos(self, state, start_combo, end_combo):
+        is_checked = state == Qt.CheckState.Checked.value
+        start_combo.setEnabled(is_checked)
+        end_combo.setEnabled(is_checked)
+
+    def load_employees_and_times(self):
+        conn = get_db_connection()
+        cursor = conn.cursor()
+
+        # Populate Employee dropdown
+        cursor.execute("select CNIC, Name from Employee")
+        employees = cursor.fetchall()
+        self.AdminSelectEmployeeCombo.clear()
+        for cnic, name in employees:
+            self.AdminSelectEmployeeCombo.addItem(name, cnic)
+
+        # Populate Start/End time dropdowns from Timeslot table
+        cursor.execute("select distinct Start_time, End_time from Timeslot order by Start_time")
+        slots = cursor.fetchall()
+        conn.close()
+
+        start_times = sorted(list({str(s[0])[:5] for s in slots}))
+        end_times = sorted(list({str(s[1])[:5] for s in slots}))
+
+        for _, start_cb, end_cb in self.admin_day_controls.values():
+            start_cb.clear()
+            start_cb.addItems(start_times)
+            end_cb.clear()
+            end_cb.addItems(end_times)
+
+    def save_working_hours(self):
+        """Translates selected start/end hours into 1-hour rows in Timeslot-Working_Hours."""
+        selected_cnic = self.AdminSelectEmployeeCombo.currentData()
+        if not selected_cnic:
+            show_message("Error", "Please select an employee.")
+            return
+
+        conn = get_db_connection()
+        cursor = conn.cursor()
+
+        for day_name, (cb, start_cb, end_cb) in self.admin_day_controls.items():
+            # Remove old schedule for this day before inserting updated slots
+            cursor.execute(
+                "delete from [Timeslot-Working_Hours] where Employee_CNIC = ? and [Day] = ?",
+                (selected_cnic, day_name),
+            )
+
+            if cb.isChecked():
+                start_str = start_cb.currentText()
+                end_str = end_cb.currentText()
+
+                if start_str >= end_str:
+                    conn.rollback()
+                    conn.close()
+                    show_message("Time Error", f"{day_name}: Start time must be less than end time.")
+                    return
+
+                # Fetch all 1-hour Timeslots falling between start_str and end_str
+                cursor.execute(
+                    """
+                    select Start_time, End_time from Timeslot
+                    where Start_time >= ? and End_time <= ?
+                    """,
+                    (start_str, end_str),
+                )
+                matching_slots = cursor.fetchall()
+                for slot_start, slot_end in matching_slots:
+                    cursor.execute(
+                        """
+                        insert into [Timeslot-Working_Hours] (Start_time, End_time, [Day], Employee_CNIC)
+                        values (?, ?, ?, ?)
+                        """,
+                        (slot_start, slot_end, day_name, selected_cnic),
+                    )
+
+        conn.commit()
+        conn.close()
+        show_message("Success", "Employee working hours and timeslots saved!")
+        self.go_back()
+
+    def go_back(self):
+        self.previous_window.show()
+        self.close()
+
+
+# ==============================================================================
+# UI SCREEN 10: ALL APPOINTMENTS (FR 10)
+# ==============================================================================
+class AppointmentsMonitorWindow(QMainWindow):
+    def __init__(self, viewer_role, viewer_cnic, previous_window):
+        super(AppointmentsMonitorWindow, self).__init__()
+        uic.loadUi("Appointments.ui", self)
+        self.viewer_role = viewer_role
+        self.viewer_cnic = viewer_cnic
+        self.previous_window = previous_window
+
+        self.load_appointments()
+        self.AppointmentsBackButton.clicked.connect(self.go_back)
+
+    def load_appointments(self):
+        conn = get_db_connection()
+        cursor = conn.cursor()
+
+        if self.viewer_role == "Employee":
+            cursor.execute(
+                """
+                select Service_Name as Service,
+                       Date,
+                       (select Name from Employee where CNIC = Appointment.Employee_CNIC) as Staff,
+                       (select Name from Customer where CNIC = Appointment.Customer_CNIC) as Customer,
+                       TimeIn,
+                       TimeOut
+                from Appointment
+                where Employee_CNIC = ?
+                order by Date desc, TimeIn asc
+                """,
+                (self.viewer_cnic,),
+            )
+        else:
+            cursor.execute(
+                """
+                select Service_Name as Service,
+                       Date,
+                       (select Name from Employee where CNIC = Appointment.Employee_CNIC) as Staff,
+                       (select Name from Customer where CNIC = Appointment.Customer_CNIC) as Customer,
+                       TimeIn,
+                       TimeOut
+                from Appointment
+                order by Date desc, TimeIn asc
+                """
+            )
+
+        rows = cursor.fetchall()
+        conn.close()
+
+        self.AppointmentsTable.setRowCount(0)
+        for row_idx, row_data in enumerate(rows):
+            self.AppointmentsTable.insertRow(row_idx)
+            for col_idx, val in enumerate(row_data):
+                item = QTableWidgetItem(str(val))
+                item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
+                self.AppointmentsTable.setItem(row_idx, col_idx, item)
+
+        self.AppointmentsTable.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeMode.Stretch
+        )
+
+    def go_back(self):
+        self.previous_window.show()
+        self.close()
+
+
+# ==============================================================================
+# UI SCREEN 11: EMPLOYEE MAIN PAGE (FR 11)
+# ==============================================================================
+class EmployeeMainWindow(QMainWindow):
+    def __init__(self, employee_cnic, employee_name):
+        super(EmployeeMainWindow, self).__init__()
+        uic.loadUi("Employee Main page.ui", self)
+        self.employee_cnic = employee_cnic
+        self.employee_name = employee_name
+
+        self.EmployeeServiceCatalogButton.clicked.connect(self.open_service_catalog)
+        self.EmployeeAppointmentsButton.clicked.connect(self.open_appointments)
+        self.EmployeeWorkingHoursButton.clicked.connect(self.open_working_hours)
+        self.EmployeeProfileButton.clicked.connect(self.open_profile)
+
+    def open_service_catalog(self):
+        self.cat_win = CustomerServiceCatalogWindow(self.employee_cnic, self)
+        self.cat_win.CustomerCatalogBookButton.setEnabled(False)
+        self.cat_win.show()
+        self.hide()
+
+    def open_appointments(self):
+        self.app_win = AppointmentsMonitorWindow("Employee", self.employee_cnic, self)
+        self.app_win.show()
+        self.hide()
+
+    def open_working_hours(self):
+        self.wh_win = EmployeeWorkingHoursWindow(self.employee_cnic, self.employee_name, self)
+        self.wh_win.show()
+        self.hide()
+
+    def open_profile(self):
+        self.prof_win = ProfileWindow(self.employee_cnic, "Employee", self)
+        self.prof_win.show()
+        self.hide()
+
+
+# ==============================================================================
+# UI SCREEN 12: EMPLOYEE WORKING HOURS (Read-Only View, FR 12)
+# ==============================================================================
+class EmployeeWorkingHoursWindow(QMainWindow):
+    def __init__(self, employee_cnic, employee_name, previous_window):
+        super(EmployeeWorkingHoursWindow, self).__init__()
+        uic.loadUi("Employee Working hours.ui", self)
+        self.employee_cnic = employee_cnic
+        self.previous_window = previous_window
+
+        self.EmployeeNameHeaderLabel.setText(employee_name)
+
+        # Map each day name to its UI widgets (CheckBox, Start TimeEdit, End TimeEdit)
+        self.day_widgets = {
+            "Monday": (self.MondayCheckBox, self.MondayStartTimeEdit, self.MondayEndTimeEdit),
+            "Tuesday": (self.TuesdayCheckBox, self.TuesdayStartTimeEdit, self.TuesdayEndTimeEdit),
+            "Wednesday": (self.WednesdayCheckBox, self.WednesdayStartTimeEdit, self.WednesdayEndTimeEdit),
+            "Thursday": (self.ThursdayCheckBox, self.ThursdayStartTimeEdit, self.ThursdayEndTimeEdit),
+            "Friday": (self.FridayCheckBox, self.FridayStartTimeEdit, self.FridayEndTimeEdit),
+            "Saturday": (self.SaturdayCheckBox, self.SaturdayStartTimeEdit, self.SaturdayEndTimeEdit),
+            "Sunday": (self.SundayCheckBox, self.SundayStartTimeEdit, self.SundayEndTimeEdit),
+        }
+
+        # Disable all checkboxes and time edits so the screen is strictly read-only
+        for cb, start_edit, end_edit in self.day_widgets.values():
+            cb.setEnabled(False)
+            start_edit.setEnabled(False)
+            end_edit.setEnabled(False)
+
+        self.load_schedule()
+        self.EmployeeWorkingHoursBackButton.clicked.connect(self.go_back)
+
+    def load_schedule(self):
+        conn = get_db_connection()
+        cursor = conn.cursor()
+
+        for day_name, (cb, start_edit, end_edit) in self.day_widgets.items():
+            cursor.execute(
+                """
+                select min(Start_time), max(End_time)
+                from [Timeslot-Working_Hours]
+                where Employee_CNIC = ? and [Day] = ?
+                """,
+                (self.employee_cnic, day_name),
+            )
+            row = cursor.fetchone()
+            if row and row[0] is not None:
+                cb.setChecked(True)
+                start_parts = [int(x) for x in str(row[0]).split(":")[:2]]
+                end_parts = [int(x) for x in str(row[1]).split(":")[:2]]
+                start_edit.setTime(QTime(start_parts[0], start_parts[1]))
+                end_edit.setTime(QTime(end_parts[0], end_parts[1]))
+
+        conn.close()
+
+    def go_back(self):
+        self.previous_window.show()
+        self.close()
+
+
+# ==============================================================================
+# UI SCREEN 13: CUSTOMER MAIN PAGE (FR 13)
 # ==============================================================================
 class CustomerMainWindow(QMainWindow):
     def __init__(self, customer_cnic, customer_name):
@@ -338,7 +1059,9 @@ class CustomerMainWindow(QMainWindow):
         self.hide()
 
 
-# UI Screen 13: Customer Service Catalog
+# ==============================================================================
+# UI SCREEN 14: CUSTOMER SERVICE CATALOG (FR 14)
+# ==============================================================================
 class CustomerServiceCatalogWindow(QMainWindow):
     def __init__(self, customer_cnic, previous_window):
         super(CustomerServiceCatalogWindow, self).__init__()
@@ -422,7 +1145,9 @@ class CustomerServiceCatalogWindow(QMainWindow):
         self.close()
 
 
-# UI Screen 14: Book an Appointment (FR 14)
+# ==============================================================================
+# UI SCREEN 15: BOOK AN APPOINTMENT (FR 15)
+# ==============================================================================
 class BookAppointmentWindow(QMainWindow):
     def __init__(self, customer_cnic, previous_window, preselected_service=None):
         super(BookAppointmentWindow, self).__init__()
@@ -564,7 +1289,10 @@ class BookAppointmentWindow(QMainWindow):
         self.previous_window.show()
         self.close()
         
-# UI Screen 15: Customer Discount Page (FR 15)
+
+# ==============================================================================
+# UI SCREEN 16: CUSTOMER DISCOUNT VIEW (FR 16)
+# ==============================================================================
 class CustomerDiscountWindow(QMainWindow):
     def __init__(self, previous_window):
         super(CustomerDiscountWindow, self).__init__()
@@ -608,715 +1336,6 @@ class CustomerDiscountWindow(QMainWindow):
         self.previous_window.show()
         self.close()
 
-
-# ==============================================================================
-# UI SCREEN 6: EMPLOYEE MAIN PAGE & EMPLOYEE SCREENS (FR 6, 11, 16)
-# ==============================================================================
-class EmployeeMainWindow(QMainWindow):
-    def __init__(self, employee_cnic, employee_name):
-        super(EmployeeMainWindow, self).__init__()
-        uic.loadUi("Employee Main page.ui", self)
-        self.employee_cnic = employee_cnic
-        self.employee_name = employee_name
-
-        self.EmployeeServiceCatalogButton.clicked.connect(self.open_service_catalog)
-        self.EmployeeAppointmentsButton.clicked.connect(self.open_appointments)
-        self.EmployeeWorkingHoursButton.clicked.connect(self.open_working_hours)
-        self.EmployeeProfileButton.clicked.connect(self.open_profile)
-
-    def open_service_catalog(self):
-        self.cat_win = CustomerServiceCatalogWindow(self.employee_cnic, self)
-        self.cat_win.CustomerCatalogBookButton.setEnabled(False)
-        self.cat_win.show()
-        self.hide()
-
-    def open_appointments(self):
-        self.app_win = AppointmentsMonitorWindow("Employee", self.employee_cnic, self)
-        self.app_win.show()
-        self.hide()
-
-    def open_working_hours(self):
-        self.wh_win = EmployeeWorkingHoursWindow(self.employee_cnic, self.employee_name, self)
-        self.wh_win.show()
-        self.hide()
-
-    def open_profile(self):
-        self.prof_win = ProfileWindow(self.employee_cnic, "Employee", self)
-        self.prof_win.show()
-        self.hide()
-
-
-# UI Screen 11: Employee Working Hours (Read-Only View, FR 11)
-class EmployeeWorkingHoursWindow(QMainWindow):
-    def __init__(self, employee_cnic, employee_name, previous_window):
-        super(EmployeeWorkingHoursWindow, self).__init__()
-        uic.loadUi("Employee Working hours.ui", self)
-        self.employee_cnic = employee_cnic
-        self.previous_window = previous_window
-
-        self.EmployeeNameHeaderLabel.setText(employee_name)
-
-        # Map each day name to its UI widgets (CheckBox, Start TimeEdit, End TimeEdit)
-        self.day_widgets = {
-            "Monday": (self.MondayCheckBox, self.MondayStartTimeEdit, self.MondayEndTimeEdit),
-            "Tuesday": (self.TuesdayCheckBox, self.TuesdayStartTimeEdit, self.TuesdayEndTimeEdit),
-            "Wednesday": (self.WednesdayCheckBox, self.WednesdayStartTimeEdit, self.WednesdayEndTimeEdit),
-            "Thursday": (self.ThursdayCheckBox, self.ThursdayStartTimeEdit, self.ThursdayEndTimeEdit),
-            "Friday": (self.FridayCheckBox, self.FridayStartTimeEdit, self.FridayEndTimeEdit),
-            "Saturday": (self.SaturdayCheckBox, self.SaturdayStartTimeEdit, self.SaturdayEndTimeEdit),
-            "Sunday": (self.SundayCheckBox, self.SundayStartTimeEdit, self.SundayEndTimeEdit),
-        }
-
-        # Disable all checkboxes and time edits so the screen is strictly read-only
-        for cb, start_edit, end_edit in self.day_widgets.values():
-            cb.setEnabled(False)
-            start_edit.setEnabled(False)
-            end_edit.setEnabled(False)
-
-        self.load_schedule()
-        self.EmployeeWorkingHoursBackButton.clicked.connect(self.go_back)
-
-    def load_schedule(self):
-        conn = get_db_connection()
-        cursor = conn.cursor()
-
-        for day_name, (cb, start_edit, end_edit) in self.day_widgets.items():
-            cursor.execute(
-                """
-                select min(Start_time), max(End_time)
-                from [Timeslot-Working_Hours]
-                where Employee_CNIC = ? and [Day] = ?
-                """,
-                (self.employee_cnic, day_name),
-            )
-            row = cursor.fetchone()
-            if row and row[0] is not None:
-                cb.setChecked(True)
-                start_parts = [int(x) for x in str(row[0]).split(":")[:2]]
-                end_parts = [int(x) for x in str(row[1]).split(":")[:2]]
-                start_edit.setTime(QTime(start_parts[0], start_parts[1]))
-                end_edit.setTime(QTime(end_parts[0], end_parts[1]))
-
-        conn.close()
-
-    def go_back(self):
-        self.previous_window.show()
-        self.close()
-
-
-# ==============================================================================
-# UI SCREEN 7: ADMIN MAIN PAGE & ADMIN SCREENS (FR 7, 8, 9, 10, 12, 16)
-# ==============================================================================
-class AdminMainWindow(QMainWindow):
-    def __init__(self, admin_cnic, admin_name):
-        super(AdminMainWindow, self).__init__()
-        uic.loadUi("Admin Main page.ui", self)
-        self.admin_cnic = admin_cnic
-        self.admin_name = admin_name
-
-        self.AdminServiceCatalogEditButton.clicked.connect(self.open_admin_services)
-        self.AdminSpecialDiscountsButton.clicked.connect(self.open_admin_discounts)
-        self.AdminAppointmentsButton.clicked.connect(self.open_all_appointments)
-        self.AdminRegisterEmployeeButton.clicked.connect(self.open_add_employee)
-        self.AdminEmployeeWorkingHoursButton.clicked.connect(self.open_employee_working_hours)
-        self.AdminProfileButton.clicked.connect(self.open_profile)
-
-    def open_admin_services(self):
-        self.srv_win = AdminServiceCatalogWindow(self)
-        self.srv_win.show()
-        self.hide()
-
-    def open_admin_discounts(self):
-        self.disc_win = AdminDiscountWindow(self)
-        self.disc_win.show()
-        self.hide()
-
-    def open_all_appointments(self):
-        self.app_win = AppointmentsMonitorWindow("Admin", self.admin_cnic, self)
-        self.app_win.show()
-        self.hide()
-
-    def open_add_employee(self):
-        self.emp_win = AdminAddEmployeeWindow(self)
-        self.emp_win.show()
-        self.hide()
-
-    def open_employee_working_hours(self):
-        self.wh_win = AdminEmployeeWorkingHoursWindow(self)
-        self.wh_win.show()
-        self.hide()
-
-    def open_profile(self):
-        self.prof_win = ProfileWindow(self.admin_cnic, "Admin", self)
-        self.prof_win.show()
-        self.hide()
-
-
-# UI Screen 8.A: Admin Service Catalog (FR 8)
-class AdminServiceCatalogWindow(QMainWindow):
-    def __init__(self, previous_window):
-        super(AdminServiceCatalogWindow, self).__init__()
-        uic.loadUi("Admin Service Catalog.ui", self)
-        self.previous_window = previous_window
-
-        self.populate_admin_services()
-
-        self.AdminServiceAddButton.clicked.connect(self.open_add_service)
-        self.AdminServiceDeleteButton.clicked.connect(self.delete_selected_service)
-        self.AdminServiceBackButton.clicked.connect(self.go_back)
-
-    def populate_admin_services(self):
-        conn = get_db_connection()
-        cursor = conn.cursor()
-        cursor.execute("select Service_Name, Description, Price from Service")
-        services = cursor.fetchall()
-
-        self.AdminServiceTable.setRowCount(0)
-        for row_idx, srv in enumerate(services):
-            service_name, desc, price = srv[0], srv[1], srv[2]
-
-            cursor.execute(
-                """
-                select Name from Employee
-                where CNIC in (select Staff from [Employee-Service] where Service_Name = ?)
-                """,
-                (service_name,),
-            )
-            staff_list = ", ".join([r[0] for r in cursor.fetchall()])
-
-            self.AdminServiceTable.insertRow(row_idx)
-            row_values = [str(row_idx + 1), str(service_name), str(desc), str(price), staff_list]
-            for col_idx, val in enumerate(row_values):
-                item = QTableWidgetItem(val)
-                item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
-                self.AdminServiceTable.setItem(row_idx, col_idx, item)
-
-        conn.close()
-        self.AdminServiceTable.horizontalHeader().setSectionResizeMode(
-            QHeaderView.ResizeMode.Stretch
-        )
-
-    def delete_selected_service(self):
-        """Deletes selected service after confirmation dialog (From Lab 2)."""
-        selected_row = self.AdminServiceTable.currentRow()
-        if selected_row < 0:
-            show_message("Warning", "Please select a service row to delete.")
-            return
-
-        service_name = self.AdminServiceTable.item(selected_row, 1).text()
-        confirm = QMessageBox.warning(
-            self,
-            "Delete Service",
-            f"Are you sure you want to delete '{service_name}'?",
-            QMessageBox.StandardButton.Yes,
-            QMessageBox.StandardButton.No,
-        )
-
-        if confirm == QMessageBox.StandardButton.Yes:
-            conn = get_db_connection()
-            cursor = conn.cursor()
-            cursor.execute("delete from Discount where Service_Name = ?", (service_name,))
-            cursor.execute("delete from [Employee-Service] where Service_Name = ?", (service_name,))
-            cursor.execute("delete from Service where Service_Name = ?", (service_name,))
-            conn.commit()
-            conn.close()
-
-            self.populate_admin_services()
-            show_message("Deleted", "Service removed successfully.")
-
-    def open_add_service(self):
-        self.add_srv_win = AddServiceWindow(self)
-        self.add_srv_win.show()
-        self.hide()
-
-    def go_back(self):
-        self.previous_window.show()
-        self.close()
-
-
-# UI Screen 8.B: Add Service Screen (FR 8)
-class AddServiceWindow(QMainWindow):
-    def __init__(self, catalog_window):
-        super(AddServiceWindow, self).__init__()
-        uic.loadUi("Add Service.ui", self)
-        self.catalog_window = catalog_window
-
-        self.AddServiceConfirm.clicked.connect(self.save_new_service)
-        self.AddServiceBack.clicked.connect(self.go_back)
-
-    def save_new_service(self):
-        service_name = self.AddServiceNameInput.text().strip()
-        description = self.AddServiceDescriptionInput.toPlainText().strip()
-        price_text = self.AddServicePriceInput.text().strip()
-        staff_names_raw = self.AddServiceStaffInput.text().strip()
-
-        if not all([service_name, description, price_text, staff_names_raw]):
-            show_message("Error", "Please fill in all fields.")
-            return
-
-        conn = get_db_connection()
-        cursor = conn.cursor()
-
-        cursor.execute("select 1 from Service where Service_Name = ?", (service_name,))
-        if cursor.fetchone():
-            conn.close()
-            show_message("Error", "Service already exists.")
-            return
-
-        cursor.execute(
-            "insert into Service (Service_Name, Description, Price) values (?, ?, ?)",
-            (service_name, description, int(price_text)),
-        )
-
-        # Split comma-separated staff names, remove duplicates, and match case-insensitively
-        staff_list = list(dict.fromkeys([s.strip() for s in staff_names_raw.split(",") if s.strip()]))
-        for staff_name in staff_list:
-            # SQL CHANGED: trimmed and case-insensitive match on Employee.Name
-            cursor.execute(
-                "select CNIC from Employee where lower(ltrim(rtrim(Name))) = lower(?)",
-                (staff_name,),
-            )
-            emp_row = cursor.fetchone()
-            if emp_row:
-                cursor.execute(
-                    "insert into [Employee-Service] (Service_Name, Staff) values (?, ?)",
-                    (service_name, emp_row[0]),
-                )
-            else:
-                show_message("Warning", f"Staff member '{staff_name}' not found and skipped.")
-
-        conn.commit()
-        conn.close()
-
-        show_message("Success", "Service added successfully!")
-        self.catalog_window.populate_admin_services()
-        self.go_back()
-
-    def go_back(self):
-        self.catalog_window.show()
-        self.close()
-
-
-# UI Screen 9.A: Admin Special Discount Page (FR 9)
-class AdminDiscountWindow(QMainWindow):
-    def __init__(self, previous_window):
-        super(AdminDiscountWindow, self).__init__()
-        uic.loadUi("Admin Special Discount Page.ui", self)
-        self.previous_window = previous_window
-
-        self.populate_discounts()
-
-        self.AdminDiscountAddButton.clicked.connect(self.open_add_discount)
-        self.AdminDiscountDeleteButton.clicked.connect(self.delete_discount)
-        self.AdminDiscountBackButton.clicked.connect(self.go_back)
-
-    def populate_discounts(self):
-        conn = get_db_connection()
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            select Service_Name,
-                   (select Price from Service where Service_Name = Discount.Service_Name) as Original_Price,
-                   Discount,
-                   Discounted_Price,
-                   [From],
-                   Till
-            from Discount
-            """
-        )
-        rows = cursor.fetchall()
-        conn.close()
-
-        self.AdminDiscountTable.setRowCount(0)
-        for row_idx, row_data in enumerate(rows):
-            self.AdminDiscountTable.insertRow(row_idx)
-            for col_idx, val in enumerate(row_data):
-                item = QTableWidgetItem(str(val))
-                item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
-                self.AdminDiscountTable.setItem(row_idx, col_idx, item)
-
-        self.AdminDiscountTable.horizontalHeader().setSectionResizeMode(
-            QHeaderView.ResizeMode.Stretch
-        )
-
-    def delete_discount(self):
-        selected_row = self.AdminDiscountTable.currentRow()
-        if selected_row < 0:
-            show_message("Warning", "Please select a discount row to delete.")
-            return
-
-        service_name = self.AdminDiscountTable.item(selected_row, 0).text()
-        from_date = self.AdminDiscountTable.item(selected_row, 4).text()
-        till_date = self.AdminDiscountTable.item(selected_row, 5).text()
-
-        confirm = QMessageBox.warning(
-            self,
-            "Delete Discount",
-            "Are you sure you want to delete this discount?",
-            QMessageBox.StandardButton.Yes,
-            QMessageBox.StandardButton.No,
-        )
-
-        if confirm == QMessageBox.StandardButton.Yes:
-            conn = get_db_connection()
-            cursor = conn.cursor()
-            cursor.execute(
-                "delete from Discount where Service_Name = ? and [From] = ? and Till = ?",
-                (service_name, from_date, till_date),
-            )
-            conn.commit()
-            conn.close()
-            self.populate_discounts()
-
-    def open_add_discount(self):
-        self.add_disc_win = AddDiscountWindow(self)
-        self.add_disc_win.show()
-        self.hide()
-
-    def go_back(self):
-        self.previous_window.show()
-        self.close()
-
-
-# UI Screen 9.B: Add Discount Screen (FR 9)
-class AddDiscountWindow(QMainWindow):
-    def __init__(self, discount_list_window):
-        super(AddDiscountWindow, self).__init__()
-        uic.loadUi("Add Discount.ui", self)
-        self.discount_list_window = discount_list_window
-
-        self.AddDiscountOriginalPriceInput.setReadOnly(True)
-        self.AddDiscountFromDateEdit.setDate(QDate.currentDate())
-        self.AddDiscountTillDateEdit.setDate(QDate.currentDate())
-
-        # Auto-fill Original Price when Service name finishes editing
-        self.AddDiscountServiceInput.editingFinished.connect(self.fetch_original_price)
-        self.AddDiscountConfirm.clicked.connect(self.save_discount)
-        self.AddDiscountBack.clicked.connect(self.go_back)
-
-    def fetch_original_price(self):
-        service_name = self.AddDiscountServiceInput.text().strip()
-        conn = get_db_connection()
-        cursor = conn.cursor()
-        cursor.execute("select Price from Service where Service_Name = ?", (service_name,))
-        row = cursor.fetchone()
-        conn.close()
-
-        if row:
-            self.AddDiscountOriginalPriceInput.setText(str(row[0]))
-        else:
-            self.AddDiscountOriginalPriceInput.setText("")
-
-    def save_discount(self):
-        service_name = self.AddDiscountServiceInput.text().strip()
-        discount_val = self.AddDiscountAmountInput.text().strip()
-        discounted_price = self.AddDiscountedPriceInput.text().strip()
-        from_date = self.AddDiscountFromDateEdit.date()
-        till_date = self.AddDiscountTillDateEdit.date()
-
-        if from_date > till_date:
-            show_message("Date Error", "'From' date must be before or equal to 'Till' date.")
-            return
-
-        from_str = from_date.toString("yyyy-MM-dd")
-        till_str = till_date.toString("yyyy-MM-dd")
-
-        conn = get_db_connection()
-        cursor = conn.cursor()
-
-        cursor.execute("select 1 from Service where Service_Name = ?", (service_name,))
-        if not cursor.fetchone():
-            conn.close()
-            show_message("Error", "Service not found.")
-            return
-
-        cursor.execute(
-            """
-            select 1 from Discount
-            where Service_Name = ? and [From] <= ? and Till >= ?
-            """,
-            (service_name, till_str, from_str),
-        )
-        if cursor.fetchone():
-            conn.close()
-            show_message("Overlap Error", "Discount already exists for this period.")
-            return
-
-        cursor.execute(
-            """
-            insert into Discount (Service_Name, Discount, Discounted_Price, [From], Till)
-            values (?, ?, ?, ?, ?)
-            """,
-            (service_name, int(discount_val), int(discounted_price), from_str, till_str),
-        )
-        conn.commit()
-        conn.close()
-
-        show_message("Success", "Discount added successfully!")
-        self.discount_list_window.populate_discounts()
-        self.go_back()
-
-    def go_back(self):
-        self.discount_list_window.show()
-        self.close()
-
-
-# UI Screen 10: Admin Add Employee Screen (FR 10)
-class AdminAddEmployeeWindow(QMainWindow):
-    def __init__(self, previous_window):
-        super(AdminAddEmployeeWindow, self).__init__()
-        uic.loadUi("Admin Add Employee.ui", self)
-        self.previous_window = previous_window
-
-        self.AddEmployeeConfirm.clicked.connect(self.create_employee)
-        self.AddEmployeeCancel.clicked.connect(self.go_back)
-
-    def create_employee(self):
-        name = self.AddEmployeeNameInput.text().strip()
-        phone = self.AddEmployeePhoneInput.text().strip()
-        email = self.AddEmployeeEmailInput.text().strip()
-        cnic = self.AddEmployeeCnicInput.text().strip()
-        username = self.AddEmployeeUsernameInput.text().strip()
-        password = self.AddEmployeePasswordInput.text().strip()
-
-        if not all([name, phone, email, cnic, username, password]):
-            show_message("Error", "All fields are required.")
-            return
-
-        conn = get_db_connection()
-        cursor = conn.cursor()
-
-        cursor.execute(
-            """
-            select 1 from Employee where CNIC = ?
-            union
-            select 1 from Customer where CNIC = ?
-            """,
-            (cnic, cnic),
-        )
-        if cursor.fetchone():
-            conn.close()
-            show_message("Error", "CNIC already registered.")
-            return
-
-        cursor.execute(
-            """
-            select 1 from Employee where Username = ?
-            union
-            select 1 from Customer where Username = ?
-            """,
-            (username, username),
-        )
-        if cursor.fetchone():
-            conn.close()
-            show_message("Error", "Username already taken.")
-            return
-
-        cursor.execute(
-            """
-            insert into Employee (CNIC, Name, Phone, Email, Username, Password)
-            values (?, ?, ?, ?, ?, ?)
-            """,
-            (cnic, name, phone, email, username, password),
-        )
-        conn.commit()
-        conn.close()
-
-        show_message("Success", "Employee registered! Now assign their working hours.")
-        # Transition directly to Admin Working Hours screen (Screen 12)
-        self.wh_admin_win = AdminEmployeeWorkingHoursWindow(self.previous_window)
-        self.wh_admin_win.show()
-        self.close()
-
-    def go_back(self):
-        self.previous_window.show()
-        self.close()
-
-
-# UI Screen 12: Admin Setting Employee Working Hours (FR 12)
-class AdminEmployeeWorkingHoursWindow(QMainWindow):
-    def __init__(self, previous_window):
-        super(AdminEmployeeWorkingHoursWindow, self).__init__()
-        uic.loadUi("Admin (Employee Working Hours).ui", self)
-        self.previous_window = previous_window
-
-        # Group each day's checkbox and start/end combo boxes
-        self.admin_day_controls = {
-            "Monday": (self.AdminMondayCheckBox, self.AdminMondayStartCombo, self.AdminMondayEndCombo),
-            "Tuesday": (self.AdminTuesdayCheckBox, self.AdminTuesdayStartCombo, self.AdminTuesdayEndCombo),
-            "Wednesday": (self.AdminWednesdayCheckBox, self.AdminWednesdayStartCombo, self.AdminWednesdayEndCombo),
-            "Thursday": (self.AdminThursdayCheckBox, self.AdminThursdayStartCombo, self.AdminThursdayEndCombo),
-            "Friday": (self.AdminFridayCheckBox, self.AdminFridayStartCombo, self.AdminFridayEndCombo),
-            "Saturday": (self.AdminSaturdayCheckBox, self.AdminSaturdayStartCombo, self.AdminSaturdayEndCombo),
-            "Sunday": (self.AdminSundayCheckBox, self.AdminSundayStartCombo, self.AdminSundayEndCombo),
-        }
-
-        self.load_employees_and_times()
-
-        # Enable/disable day time dropdowns when day checkbox is toggled (From Lab 1)
-        for day_name, (cb, start_cb, end_cb) in self.admin_day_controls.items():
-            start_cb.setEnabled(False)
-            end_cb.setEnabled(False)
-            cb.stateChanged.connect(
-                lambda state, s=start_cb, e=end_cb: self.toggle_day_combos(state, s, e)
-            )
-
-        self.AdminWorkingHoursConfirm.clicked.connect(self.save_working_hours)
-        self.AdminWorkingHoursBack.clicked.connect(self.go_back)
-
-    def toggle_day_combos(self, state, start_combo, end_combo):
-        is_checked = state == Qt.CheckState.Checked.value
-        start_combo.setEnabled(is_checked)
-        end_combo.setEnabled(is_checked)
-
-    def load_employees_and_times(self):
-        conn = get_db_connection()
-        cursor = conn.cursor()
-
-        # Populate Employee dropdown
-        cursor.execute("select CNIC, Name from Employee")
-        employees = cursor.fetchall()
-        self.AdminSelectEmployeeCombo.clear()
-        for cnic, name in employees:
-            self.AdminSelectEmployeeCombo.addItem(name, cnic)
-
-        # Populate Start/End time dropdowns from Timeslot table
-        cursor.execute("select distinct Start_time, End_time from Timeslot order by Start_time")
-        slots = cursor.fetchall()
-        conn.close()
-
-        start_times = sorted(list({str(s[0])[:5] for s in slots}))
-        end_times = sorted(list({str(s[1])[:5] for s in slots}))
-
-        for _, start_cb, end_cb in self.admin_day_controls.values():
-            start_cb.clear()
-            start_cb.addItems(start_times)
-            end_cb.clear()
-            end_cb.addItems(end_times)
-
-    def save_working_hours(self):
-        """Translates selected start/end hours into 1-hour rows in Timeslot-Working_Hours."""
-        selected_cnic = self.AdminSelectEmployeeCombo.currentData()
-        if not selected_cnic:
-            show_message("Error", "Please select an employee.")
-            return
-
-        conn = get_db_connection()
-        cursor = conn.cursor()
-
-        for day_name, (cb, start_cb, end_cb) in self.admin_day_controls.items():
-            # Remove old schedule for this day before inserting updated slots
-            cursor.execute(
-                "delete from [Timeslot-Working_Hours] where Employee_CNIC = ? and [Day] = ?",
-                (selected_cnic, day_name),
-            )
-
-            if cb.isChecked():
-                start_str = start_cb.currentText()
-                end_str = end_cb.currentText()
-
-                if start_str >= end_str:
-                    conn.rollback()
-                    conn.close()
-                    show_message("Time Error", f"{day_name}: Start time must be less than end time.")
-                    return
-
-                # Fetch all 1-hour Timeslots falling between start_str and end_str
-                cursor.execute(
-                    """
-                    select Start_time, End_time from Timeslot
-                    where Start_time >= ? and End_time <= ?
-                    """,
-                    (start_str, end_str),
-                )
-                matching_slots = cursor.fetchall()
-                for slot_start, slot_end in matching_slots:
-                    cursor.execute(
-                        """
-                        insert into [Timeslot-Working_Hours] (Start_time, End_time, [Day], Employee_CNIC)
-                        values (?, ?, ?, ?)
-                        """,
-                        (slot_start, slot_end, day_name, selected_cnic),
-                    )
-
-        conn.commit()
-        conn.close()
-        show_message("Success", "Employee working hours and timeslots saved!")
-        self.go_back()
-
-    def go_back(self):
-        self.previous_window.show()
-        self.close()
-
-
-# UI Screen 16: Monitor Appointments for Employee & Admin (FR 16)
-class AppointmentsMonitorWindow(QMainWindow):
-    def __init__(self, viewer_role, viewer_cnic, previous_window):
-        super(AppointmentsMonitorWindow, self).__init__()
-        uic.loadUi("Appointments.ui", self)
-        self.viewer_role = viewer_role
-        self.viewer_cnic = viewer_cnic
-        self.previous_window = previous_window
-
-        self.load_appointments()
-        self.AppointmentsBackButton.clicked.connect(self.go_back)
-
-    def load_appointments(self):
-        conn = get_db_connection()
-        cursor = conn.cursor()
-
-        if self.viewer_role == "Employee":
-            cursor.execute(
-                """
-                select Service_Name as Service,
-                       Date,
-                       (select Name from Employee where CNIC = Appointment.Employee_CNIC) as Staff,
-                       (select Name from Customer where CNIC = Appointment.Customer_CNIC) as Customer,
-                       TimeIn,
-                       TimeOut
-                from Appointment
-                where Employee_CNIC = ?
-                order by Date desc, TimeIn asc
-                """,
-                (self.viewer_cnic,),
-            )
-        else:
-            cursor.execute(
-                """
-                select Service_Name as Service,
-                       Date,
-                       (select Name from Employee where CNIC = Appointment.Employee_CNIC) as Staff,
-                       (select Name from Customer where CNIC = Appointment.Customer_CNIC) as Customer,
-                       TimeIn,
-                       TimeOut
-                from Appointment
-                order by Date desc, TimeIn asc
-                """
-            )
-
-        rows = cursor.fetchall()
-        conn.close()
-
-        self.AppointmentsTable.setRowCount(0)
-        for row_idx, row_data in enumerate(rows):
-            self.AppointmentsTable.insertRow(row_idx)
-            for col_idx, val in enumerate(row_data):
-                item = QTableWidgetItem(str(val))
-                item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
-                self.AppointmentsTable.setItem(row_idx, col_idx, item)
-
-        self.AppointmentsTable.horizontalHeader().setSectionResizeMode(
-            QHeaderView.ResizeMode.Stretch
-        )
-
-    def go_back(self):
-        self.previous_window.show()
-        self.close()
-
-
-# ==============================================================================
-# APPLICATION ENTRY POINT (From Lab 1, 2, 10)
-# ==============================================================================
 def main():
     app = QApplication(sys.argv)
     window = LoginWindow()
