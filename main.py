@@ -406,7 +406,14 @@ class CustomerServiceCatalogWindow(QMainWindow):
         show_message(f"Service: {service_name}", description)
 
     def open_booking(self):
-        self.book_win = BookAppointmentWindow(self.customer_cnic, self)
+        """Passes the selected row's Service Name to BookAppointmentWindow."""
+        selected_row = self.CustomerServiceTable.currentRow()
+        if selected_row < 0:
+            show_message("Selection Required", "Please select a service to book.")
+            return
+
+        selected_service = self.CustomerServiceTable.item(selected_row, 1).text()
+        self.book_win = BookAppointmentWindow(self.customer_cnic, self, selected_service)
         self.book_win.show()
         self.hide()
 
@@ -416,9 +423,8 @@ class CustomerServiceCatalogWindow(QMainWindow):
 
 
 # UI Screen 14: Book an Appointment (FR 14)
-# UI Screen 14: Book an Appointment (FR 14)
 class BookAppointmentWindow(QMainWindow):
-    def __init__(self, customer_cnic, previous_window):
+    def __init__(self, customer_cnic, previous_window, preselected_service=None):
         super(BookAppointmentWindow, self).__init__()
         uic.loadUi("Book an Appointment.ui", self)
         self.customer_cnic = customer_cnic
@@ -432,8 +438,12 @@ class BookAppointmentWindow(QMainWindow):
         self.AppointmentStaffCombo.currentIndexChanged.connect(self.load_available_timeslots)
         self.AppointmentDateEdit.dateChanged.connect(self.load_available_timeslots)
 
-        # Populate Services dropdown (triggers load_staff_for_service automatically)
+        # Populate Services dropdown (defaults to first service)
         self.load_services_dropdown()
+
+        # If opened from Service Catalog with a chosen service, select it (triggers staff reload)
+        if preselected_service:
+            self.AppointmentServiceCombo.setCurrentText(preselected_service)
 
         self.BookAppointmentConfirmButton.clicked.connect(self.confirm_booking)
         self.BookAppointmentCancelButton.clicked.connect(self.go_back)
@@ -553,7 +563,7 @@ class BookAppointmentWindow(QMainWindow):
     def go_back(self):
         self.previous_window.show()
         self.close()
-
+        
 # UI Screen 15: Customer Discount Page (FR 15)
 class CustomerDiscountWindow(QMainWindow):
     def __init__(self, previous_window):
