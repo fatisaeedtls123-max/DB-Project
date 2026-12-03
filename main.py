@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import (
                                 QMessageBox,
                             )
 
-SERVER_NAME = r"DESKTOP-71GISM9\FSSQLSERVER"
+SERVER_NAME = r"DESKTOP-5ULT0SP\SQLSERVER_HT"
 DATABASE_NAME = "SalonDB"  
 USE_WINDOWS_AUTH = True
 
