@@ -6,8 +6,8 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>475</width>
-    <height>474</height>
+    <width>439</width>
+    <height>429</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -146,7 +146,7 @@
       <string>Tuesday</string>
      </property>
     </widget>
-    <widget class="QCheckBox" name="checkBox_3">
+    <widget class="QCheckBox" name="AdminWednesdayCheckBox">
      <property name="geometry">
       <rect>
        <x>10</x>
@@ -399,7 +399,7 @@
     <rect>
      <x>0</x>
      <y>0</y>
-     <width>475</width>
+     <width>439</width>
      <height>26</height>
     </rect>
    </property>
