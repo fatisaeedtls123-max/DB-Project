@@ -119,7 +119,7 @@ class SignupWindow(QMainWindow):
 
     def register_customer(self):
         """Validates unique CNIC/Username and inserts a new Customer."""
-        name = self.SignupNameInput.text().strip()
+        name = self.SignupNameInput_2.text().strip()
         phone = self.SignupPhoneInput.text().strip()
         email = self.SignupEmailInput.text().strip()
         cnic = self.SignupCnicInput.text().strip()

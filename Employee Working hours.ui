@@ -309,7 +309,7 @@
       </rect>
      </property>
      <property name="text">
-      <string>Thursday'</string>
+      <string>Thursday</string>
      </property>
     </widget>
     <widget class="QCheckBox" name="FridayCheckBox">
@@ -367,7 +367,7 @@
     <widget class="QLabel" name="EmployeeNameHeaderLabel">
      <property name="geometry">
       <rect>
-       <x>140</x>
+       <x>160</x>
        <y>10</y>
        <width>55</width>
        <height>16</height>
