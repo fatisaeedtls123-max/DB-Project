@@ -465,27 +465,36 @@ class AddServiceWindow(QMainWindow):
             show_message("Error", "Service already exists.")
             return
 
-        cursor.execute(
-            "insert into Service (Service_Name, Description, Price) values (?, ?, ?)",
-            (service_name, description, int(price_text)),
-        )
-
-        # Split comma-separated staff names, remove duplicates, and match case-insensitively
+        # Split comma-separated staff names, remove duplicates, and verify employees exist first
         staff_list = list(dict.fromkeys([s.strip() for s in staff_names_raw.split(",") if s.strip()]))
+        valid_staff_cnics = []
         for staff_name in staff_list:
-            # SQL CHANGED: trimmed and case-insensitive match on Employee.Name
             cursor.execute(
                 "select CNIC from Employee where lower(ltrim(rtrim(Name))) = lower(?)",
                 (staff_name,),
             )
             emp_row = cursor.fetchone()
             if emp_row:
-                cursor.execute(
-                    "insert into [Employee-Service] (Service_Name, Staff) values (?, ?)",
-                    (service_name, emp_row[0]),
-                )
+                valid_staff_cnics.append(emp_row[0])
             else:
                 show_message("Warning", f"Staff member '{staff_name}' not found and skipped.")
+
+        # Do not insert the service if no valid employee was found
+        if not valid_staff_cnics:
+            conn.close()
+            show_message("Error", "Cannot add service without at least one valid employee.")
+            return
+
+        cursor.execute(
+            "insert into Service (Service_Name, Description, Price) values (?, ?, ?)",
+            (service_name, description, int(price_text)),
+        )
+
+        for staff_cnic in valid_staff_cnics:
+            cursor.execute(
+                "insert into [Employee-Service] (Service_Name, Staff) values (?, ?)",
+                (service_name, staff_cnic),
+            )
 
         conn.commit()
         conn.close()
@@ -497,7 +506,6 @@ class AddServiceWindow(QMainWindow):
     def go_back(self):
         self.catalog_window.show()
         self.close()
-
 
 # ==============================================================================
 # UI SCREEN 7.A: ADMIN DISCOUNT PAGE (FR 7)
@@ -585,6 +593,9 @@ class AdminDiscountWindow(QMainWindow):
 # ==============================================================================
 # UI SCREEN 7.B: ADMIN ADD DISCOUNT (FR 7)
 # ==============================================================================
+# ==============================================================================
+# UI SCREEN 7.B: ADMIN ADD DISCOUNT (FR 7)
+# ==============================================================================
 class AddDiscountWindow(QMainWindow):
     def __init__(self, discount_list_window):
         super(AddDiscountWindow, self).__init__()
@@ -592,11 +603,13 @@ class AddDiscountWindow(QMainWindow):
         self.discount_list_window = discount_list_window
 
         self.AddDiscountOriginalPriceInput.setReadOnly(True)
+        self.AddDiscountedPriceInput.setReadOnly(True)
         self.AddDiscountFromDateEdit.setDate(QDate.currentDate())
         self.AddDiscountTillDateEdit.setDate(QDate.currentDate())
 
         # Auto-fill Original Price when Service name finishes editing
         self.AddDiscountServiceInput.editingFinished.connect(self.fetch_original_price)
+        self.AddDiscountAmountInput.textChanged.connect(self.calculate_discounted_price)
         self.AddDiscountConfirm.clicked.connect(self.save_discount)
         self.AddDiscountBack.clicked.connect(self.go_back)
 
@@ -612,6 +625,23 @@ class AddDiscountWindow(QMainWindow):
             self.AddDiscountOriginalPriceInput.setText(str(row[0]))
         else:
             self.AddDiscountOriginalPriceInput.setText("")
+        self.calculate_discounted_price()
+
+    def calculate_discounted_price(self):
+        orig_text = self.AddDiscountOriginalPriceInput.text().strip()
+        disc_text = self.AddDiscountAmountInput.text().strip()
+
+        if not orig_text or not disc_text:
+            self.AddDiscountedPriceInput.setText("")
+            return
+
+        try:
+            orig_price = int(orig_text)
+            discount_val = int(disc_text)
+            discounted_price = orig_price - (orig_price * discount_val // 100)
+            self.AddDiscountedPriceInput.setText(str(discounted_price))
+        except ValueError:
+            self.AddDiscountedPriceInput.setText("")
 
     def save_discount(self):
         service_name = self.AddDiscountServiceInput.text().strip()
@@ -619,6 +649,14 @@ class AddDiscountWindow(QMainWindow):
         discounted_price = self.AddDiscountedPriceInput.text().strip()
         from_date = self.AddDiscountFromDateEdit.date()
         till_date = self.AddDiscountTillDateEdit.date()
+
+        if not all([service_name, discount_val, discounted_price]):
+            show_message("Error", "Please enter a valid service and discount percentage.")
+            return
+
+        if int(discount_val) < 0 or int(discount_val) > 100:
+            show_message("Error", "Discount must be between 0 and 100.")
+            return
 
         if from_date > till_date:
             show_message("Date Error", "'From' date must be before or equal to 'Till' date.")
